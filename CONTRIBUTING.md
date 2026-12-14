@@ -5,7 +5,7 @@
 | Rama | Rol |
 |------|-----|
 | `dev` | Rama por defecto y de trabajo. |
-| `production` | Compila el export y lo publica por FTP en cauce.smartapr.cl. |
+| `production` | Compila el export y lo publica en Cloudflare Pages (cauce.smartapr.cl). |
 | Ramas de feature | Salen de `dev` y vuelven por PR a `dev`. |
 
 El CI corre en push a `dev` y `production`, en todo pull request y por `workflow_dispatch`.

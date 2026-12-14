@@ -54,11 +54,11 @@ El mapa de `src/` está en [src/README.md](src/README.md). El índice histórico
 
 ## Deploy (como está hoy)
 
-Push a `production`, o `workflow_dispatch`, corre `.github/workflows/deploy.yml`: `npm ci`, build estático con la API de producción y subida FTP a cauce.smartapr.cl. `scripts/post-export.mjs` genera el `.htaccess`.
+Push a `production`, o `workflow_dispatch`, corre `.github/workflows/deploy.yml`: `npm ci`, lint, type-check, tests, build estático con la API de producción y publicación por subida directa (wrangler) al proyecto Cloudflare Pages `cauce-smartapr` (cauce.smartapr.cl). Las rutas dinámicas y los headers de seguridad van en `public/_redirects` y `public/_headers`.
 
-Secretos y variables del workflow (solo nombres): `CAUCE_FTP_PASSWORD` (secreto), `CAUCE_FTP_SERVER`, `CAUCE_FTP_USERNAME`, `CAUCE_FTP_TARGET_DIR` (variables).
+Secretos del workflow (solo nombres): `CLOUDFLARE_API_TOKEN` (permiso Cloudflare Pages: Edit) y `CLOUDFLARE_ACCOUNT_ID`.
 
-`docs/CONSUMERS.yaml` registra el mismo destino: FTP desde `production`, dominio cauce.smartapr.cl.
+`docs/CONSUMERS.yaml` registra el mismo destino: Cloudflare Pages (`cauce-smartapr`) desde `production`, dominio cauce.smartapr.cl.
 
 
 Este PR de documentación no cambia workflows, secretos ni el destino del deploy.
