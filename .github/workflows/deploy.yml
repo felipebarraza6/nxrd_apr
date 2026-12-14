@@ -58,7 +58,23 @@ jobs:
       - name: Build estático
         run: npm run build
 
+      # Mientras no existan los secrets de Cloudflare, la publicación se omite (sin
+      # dejar el run en rojo); el build y sus gates corren igual.
+      - name: ¿Secrets de Cloudflare disponibles?
+        id: cf
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_API_TOKEN" ] && [ -n "$CF_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Faltan CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID: se omite la publicación en Cloudflare Pages."
+          fi
+
       - name: Publicar en Cloudflare Pages (cauce-smartapr)
+        if: steps.cf.outputs.ready == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
