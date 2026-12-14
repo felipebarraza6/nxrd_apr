@@ -4964,9 +4964,13 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * @description Toggle seguro de un módulo mediante { is_enabled: bool }.
-         *     Ejecuta la misma lógica de negocio que enable/disable:
-         *     validación de plan, tracking de usuario/fecha y propagación de submódulos.
+         * @description PATCH parcial de un módulo. Body (ambos opcionales, al menos uno):
+         *     - ``{ is_enabled: bool }``: toggle seguro. Ejecuta la misma lógica de
+         *       negocio que enable/disable: validación de plan, tracking de
+         *       usuario/fecha y propagación de submódulos.
+         *     - ``{ configuration_data: {...} }``: JSON libre del módulo (config de
+         *       estaciones del POS, etc.). Se fusiona por clave de primer nivel con el
+         *       valor existente para no pisar claves ajenas (p. ej. submodule_config).
          */
         patch: operations["branches_modules_partial_update"];
         trace?: never;
@@ -20089,6 +20093,38 @@ export interface paths {
         get: operations["plan_checkout_subscription_payments_list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/printing/qz/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["printing_qz_certificate_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/printing/qz/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["printing_qz_sign_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -122557,6 +122593,46 @@ export interface operations {
             };
             /** @description No response body */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    printing_qz_certificate_retrieve: {
+        parameters: {
+            query?: {
+                format?: "binary" | "json";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    printing_qz_sign_create: {
+        parameters: {
+            query?: {
+                format?: "binary" | "json";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
