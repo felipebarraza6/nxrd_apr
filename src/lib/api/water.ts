@@ -61,6 +61,28 @@ export interface WaterReading {
   /** Read-only. */
   read_at: string;
   created?: string;
+  /** Read-only. false si la medición tiene boleta emitida o está anulada. */
+  editable: boolean;
+  /** Read-only. Motivo por el que no se puede modificar o anular. */
+  motivo_bloqueo: string | null;
+  /** Read-only. Anulación blanda: el registro permanece pero no se factura. */
+  anulada: boolean;
+  anulada_por: number | null;
+  anulada_por_nombre: string | null;
+  anulada_en: string | null;
+  motivo_anulacion: string | null;
+}
+
+export type ReadingAuditAction = "edicion" | "anulacion";
+
+export interface ReadingAuditEntry {
+  usuario: string;
+  usuario_id: number | null;
+  fecha: string;
+  accion: ReadingAuditAction;
+  motivo: string;
+  valores_anteriores: Record<string, string | number | null>;
+  valores_nuevos: Record<string, string | number | boolean | null>;
 }
 
 /**
@@ -248,18 +270,28 @@ export async function createReading(payload: {
   return apiFetch<WaterReading>("/water/readings/", { method: "POST", body: payload });
 }
 
+/** Corrige una medición. El servidor exige el motivo y registra el cambio. */
 export async function updateReading(
   id: string,
-  payload: { current_reading: number | string },
+  payload: { current_reading: number | string; motivo: string },
 ): Promise<WaterReading> {
-  return apiFetch<WaterReading>(`/water/readings/${id}/`, {
+  return apiFetch<WaterReading>("/water/readings/" + id + "/", {
     method: "PATCH",
     body: payload,
   });
 }
 
-export async function deleteReading(id: string): Promise<void> {
-  await apiFetch(`/water/readings/${id}/`, { method: "DELETE" });
+/** Anula la medición (anulación blanda) con un motivo obligatorio. */
+export async function voidReading(id: string, motivo: string): Promise<WaterReading> {
+  return apiFetch<WaterReading>("/water/readings/" + id + "/anular/", {
+    method: "POST",
+    body: { motivo },
+  });
+}
+
+/** Historial de ediciones y anulación de una medición, más reciente primero. */
+export async function fetchReadingHistory(id: string): Promise<ReadingAuditEntry[]> {
+  return apiFetch<ReadingAuditEntry[]>("/water/readings/" + id + "/historial/");
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   Upload,
 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { ReadingActions, ReadingStateBadge } from "@/components/readings/reading-lifecycle";
 import { PageBody, PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +36,7 @@ import {
   readingRangeMessage,
   type ReadingNeighbors,
 } from "@/lib/reading-bounds";
+import { activeReadings, totalConsumedM3 } from "@/lib/reading-state";
 
 function currentPeriod(): string {
   const d = new Date();
@@ -66,10 +68,22 @@ export default function ReadingsPage() {
     [readingsQuery.data],
   );
   const meters = useMemo(() => metersQuery.data ?? [], [metersQuery.data]);
-  const readings = useMemo(
+  const periodReadings = useMemo(
     () => allReadings.filter((row) => row.period === period),
     [allReadings, period],
   );
+  // Las mediciones anuladas no cuentan como leídas ni en los totales.
+  const readings = useMemo(() => activeReadings(periodReadings), [periodReadings]);
+  const voidedByMeter = useMemo(() => {
+    const map = new Map<string, WaterReading[]>();
+    for (const r of periodReadings) {
+      if (!r.anulada) continue;
+      const list = map.get(r.meter) ?? [];
+      list.push(r);
+      map.set(r.meter, list);
+    }
+    return map;
+  }, [periodReadings]);
 
   // Medidores activos del período: con lectura o pendientes
   const readingsByMeter = useMemo(() => {
@@ -80,7 +94,7 @@ export default function ReadingsPage() {
 
   const historyByMeter = useMemo(() => {
     const map = new Map<string, WaterReading[]>();
-    for (const row of allReadings) {
+    for (const row of activeReadings(allReadings)) {
       const list = map.get(row.meter) ?? [];
       list.push(row);
       map.set(row.meter, list);
@@ -90,10 +104,7 @@ export default function ReadingsPage() {
 
   const activeMeters = meters.filter((m) => m.status === "ACTIVE");
   const pendingMeters = activeMeters.filter((m) => !readingsByMeter.has(m.id));
-  const totalConsumed = readings.reduce(
-    (sum, r) => sum + Number(r.consumed_m3 || 0),
-    0,
-  );
+  const totalConsumed = totalConsumedM3(readings);
 
   const createMutation = useMutation({
     mutationFn: createReading,
@@ -233,10 +244,7 @@ export default function ReadingsPage() {
                       </p>
                     </div>
                     {reading ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-600">
-                        <CheckCircle2 className="h-3 w-3" />
-                        Leído
-                      </span>
+                      <ReadingStateBadge reading={reading} />
                     ) : (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-600">
                         Pendiente
@@ -245,6 +253,7 @@ export default function ReadingsPage() {
                   </div>
 
                   {reading ? (
+                    <>
                     <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
                       <div className="rounded-lg bg-muted/40 p-2">
                         <p className="text-[10px] text-muted-foreground">Anterior</p>
@@ -261,6 +270,8 @@ export default function ReadingsPage() {
                         </p>
                       </div>
                     </div>
+                    <ReadingActions reading={reading} />
+                    </>
                   ) : (
                     <ReadingQuickForm
                       meterId={meter.id}
@@ -280,6 +291,27 @@ export default function ReadingsPage() {
                       }
                     />
                   )}
+
+                  {(voidedByMeter.get(meter.id) ?? []).map((voided) => (
+                    <div
+                      key={voided.id}
+                      className="mt-3 rounded-xl border border-dashed border-border bg-muted/30 p-3 opacity-70"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <ReadingStateBadge reading={voided} />
+                        <span className="text-[11px] tabular-nums text-muted-foreground line-through">
+                          {voided.previous_reading} → {voided.current_reading} ({voided.consumed_m3} m³)
+                        </span>
+                      </div>
+                      {voided.motivo_anulacion ? (
+                        <p className="mt-1.5 text-[11px] text-muted-foreground">
+                          Motivo: {voided.motivo_anulacion}
+                          {voided.anulada_por_nombre ? " · " + voided.anulada_por_nombre : ""}
+                        </p>
+                      ) : null}
+                      <ReadingActions reading={voided} />
+                    </div>
+                  ))}
                 </div>
               );
             })}
