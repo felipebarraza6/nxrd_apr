@@ -1,15 +1,14 @@
-# Deploy automático de nxrd_apr a cauce.smartapr.cl por FTP.
+# Deploy automático de nxrd_apr a cauce.smartapr.cl (Cloudflare Pages, subida directa).
 #
 # Requisitos en GitHub → Settings → Secrets and variables → Actions:
 #   Secrets:
-#     CAUCE_FTP_PASSWORD    contraseña FTP del usuario cd de cauce.smartapr.cl
-#   Variables:
-#     CAUCE_FTP_SERVER      servidor FTP (ej: ftp.smartapr.cl)
-#     CAUCE_FTP_USERNAME    usuario FTP (ej: cd@cauce.smartapr.cl)
-#     CAUCE_FTP_TARGET_DIR  carpeta destino (ej: "/")
+#     CLOUDFLARE_API_TOKEN    token con permiso "Cloudflare Pages: Edit" sobre la cuenta
+#     CLOUDFLARE_ACCOUNT_ID   id de la cuenta Cloudflare dueña del proyecto
 #
-# El frontend se compila a HTML estático (next.config.ts output:"export") y
-# scripts/post-export.mjs genera el .htaccess para las rutas dinámicas.
+# El frontend se compila a HTML estático (next.config.ts output:"export").
+# Las rutas dinámicas (/login/<slug>, /warehouses/<id>, ...) y los headers de
+# seguridad viven en public/_redirects y public/_headers, que Next copia a out/.
+# Proyecto Pages: cauce-smartapr (rama de producción: main).
 
 name: Deploy nxrd_apr a cauce.smartapr.cl
 
@@ -59,17 +58,9 @@ jobs:
       - name: Build estático
         run: npm run build
 
-      - name: Generar .htaccess para rutas dinámicas
-        run: node scripts/post-export.mjs
-
-      - name: Subir a cauce.smartapr.cl por FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+      - name: Publicar en Cloudflare Pages (cauce-smartapr)
+        uses: cloudflare/wrangler-action@v3
         with:
-          server: ${{ vars.CAUCE_FTP_SERVER }}
-          port: 21
-          username: ${{ vars.CAUCE_FTP_USERNAME }}
-          password: ${{ secrets.CAUCE_FTP_PASSWORD }}
-          local-dir: out/
-          server-dir: ${{ vars.CAUCE_FTP_TARGET_DIR }}
-          # Sin dangerous-clean-slate: la raíz del hosting contiene .well-known/
-          # (renovación SSL) que no debe borrarse.
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy out --project-name=cauce-smartapr --branch=main --commit-hash=${{ github.sha }} --commit-dirty=false

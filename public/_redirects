@@ -1,0 +1,7 @@
+/login/:a/reset-password/:b /login/__/reset-password/__ 200
+/login/:a/login /login/__/login 200
+/login/:a /login/__ 200
+/warehouses/:id /warehouses/view 200
+/reset-password/:t /reset-password/__ 200
+/accept-invitation/:t /accept-invitation/__ 200
+/survey/:s /survey/__ 200

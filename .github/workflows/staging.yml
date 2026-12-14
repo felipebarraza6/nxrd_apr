@@ -2,7 +2,7 @@
 #
 # Cada push a `staging` publica el export estático en:
 #   https://<owner>.github.io/<repo>/
-# Producción sigue siendo exclusiva de la rama `production` (deploy.yml → FTP).
+# Producción sigue siendo exclusiva de la rama `production` (deploy.yml → Cloudflare Pages).
 #
 # Primera vez: Settings → Pages → Source = GitHub Actions.
 
