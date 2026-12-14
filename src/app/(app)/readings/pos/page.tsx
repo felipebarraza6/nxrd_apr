@@ -34,6 +34,8 @@ import {
   PosClientSearchInput,
   PosSearchMatchBadge,
 } from "@/components/pos/pos-client-search";
+import { readingErrorMessage } from "@/components/readings/reading-lifecycle";
+import { activeReadings, readingBlockReason } from "@/lib/reading-state";
 import { useToast } from "@/lib/store/toast";
 import { useDebouncedValue } from "@/lib/hooks/useDebouncedValue";
 import {
@@ -90,6 +92,7 @@ export default function ReadingPosPage() {
   const [search, setSearch] = useState("");
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
   // Foco del input de lectura: sin autoFocus (en móvil abría el teclado y
   // hacía scroll hasta la tarjeta, ocultando header y búsqueda). En escritorio
   // se enfoca una vez al abrir, sin desplazar; en el resto solo tras una acción
@@ -149,8 +152,9 @@ export default function ReadingPosPage() {
 
   const meters = useMemo(() => metersQuery.data ?? [], [metersQuery.data]);
   const allReadings = useMemo(() => readingsQuery.data ?? [], [readingsQuery.data]);
+  // Las mediciones anuladas no cuentan como leídas.
   const readings = useMemo(
-    () => allReadings.filter((row) => row.period === period),
+    () => activeReadings(allReadings).filter((row) => row.period === period),
     [allReadings, period],
   );
   const readingByMeter = useMemo(() => {
@@ -160,7 +164,7 @@ export default function ReadingPosPage() {
   }, [readings]);
   const historyByMeter = useMemo(() => {
     const map = new Map<string, WaterReading[]>();
-    for (const row of allReadings) {
+    for (const row of activeReadings(allReadings)) {
       const list = map.get(row.meter) ?? [];
       list.push(row);
       map.set(row.meter, list);
@@ -272,17 +276,17 @@ export default function ReadingPosPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (vars: { readingId: string; value: string }) =>
-      updateReading(vars.readingId, { current_reading: vars.value }),
+    mutationFn: (vars: { readingId: string; value: string; motivo: string }) =>
+      updateReading(vars.readingId, { current_reading: vars.value, motivo: vars.motivo }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["water", "readings"] });
       queryClient.invalidateQueries({ queryKey: ["water", "meters"] });
       setEditingId(null);
       setValue("");
+      setMotivo("");
       toast.success("Lectura corregida");
     },
-    onError: (err) =>
-      toast.error(err instanceof Error ? err.message : "No se pudo corregir la lectura"),
+    onError: (err) => toast.error(readingErrorMessage(err)),
   });
 
   const sectorsLoading = metersQuery.isLoading;
@@ -500,20 +504,24 @@ export default function ReadingPosPage() {
                     </p>
                   </div>
                   <div className="flex gap-2">
+                    <span className="flex flex-1" title={readingBlockReason(currentReading) ?? undefined}>
                     <Button
                       type="button"
                       variant="outline"
                       size="lg"
                       className="flex-1"
+                      disabled={!currentReading.editable}
                       onClick={() => {
                         focusRequestedRef.current = true;
                         setEditingId(current.id);
+                        setMotivo("");
                         setValue(String(Number(currentReading.current_reading)));
                       }}
                     >
                       <Pencil className="h-4 w-4" />
                       Corregir lectura
                     </Button>
+                    </span>
                     {queue.length > 1 ? (
                       <Button
                         type="button"
@@ -539,7 +547,15 @@ export default function ReadingPosPage() {
                   if (!valueInRange) return;
                   if (isEditing && currentReading) {
                     if (updateMutation.isPending) return;
-                    updateMutation.mutate({ readingId: currentReading.id, value });
+                    if (!motivo.trim()) {
+                      toast.error("Indica el motivo de la corrección.");
+                      return;
+                    }
+                    updateMutation.mutate({
+                      readingId: currentReading.id,
+                      value,
+                      motivo: motivo.trim(),
+                    });
                     return;
                   }
                   if (saveMutation.isPending) return;
@@ -579,12 +595,29 @@ export default function ReadingPosPage() {
                   {rangeHint}
                 </p>
                 {isEditing ? (
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="pos-edit-motivo"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      Motivo de la corrección (obligatorio)
+                    </label>
+                    <Input
+                      id="pos-edit-motivo"
+                      value={motivo}
+                      maxLength={500}
+                      onChange={(e) => setMotivo(e.target.value)}
+                      placeholder="Ej.: lectura mal digitada"
+                    />
+                  </div>
+                ) : null}
+                {isEditing ? (
                   <div className="mt-2 flex gap-2">
                     <Button
                       type="submit"
                       size="lg"
                       className="flex-1"
-                      disabled={!valueInRange || updateMutation.isPending}
+                      disabled={!valueInRange || !motivo.trim() || updateMutation.isPending}
                       isLoading={updateMutation.isPending}
                     >
                       Guardar corrección
